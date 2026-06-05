@@ -8,7 +8,7 @@ class Banda:
         self.subgenero = subgenero
         self.anio_formacion = anio_formacion
 
-    def años_de_trayectoria(self):
+    def anios_de_trayectoria(self):
         return date.today().year - self.anio_formacion
 
     def es_leyenda(self):
