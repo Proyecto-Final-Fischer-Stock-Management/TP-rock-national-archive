@@ -9,10 +9,6 @@ class Festival:
     def esta_en_buenos_aires(self):
         return self.provincia.strip().lower() == "buenos aires"
 
-    def descripcion_headliner(self):
-        nombre = self.headliner_nombre or f"ID {self.id_banda_headliner}"
-        return f"Headliner: {nombre}"
-
     def a_diccionario(self):
         return {
             "ID": self.id,
@@ -20,5 +16,4 @@ class Festival:
             "Provincia": self.provincia,
             "Headliner": self.headliner_nombre or self.id_banda_headliner,
             "Sede historica BA": "Si" if self.esta_en_buenos_aires() else "No",
-            "Descripcion": self.descripcion_headliner(),
         }

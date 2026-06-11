@@ -78,7 +78,7 @@ def mostrar_tabla(objetos):
         datos.append(objeto.a_diccionario())
 
     if datos:
-        st.dataframe(datos, use_container_width=True)
+        st.dataframe(datos, width="stretch")
     else:
         st.info("No hay datos para mostrar.")
 

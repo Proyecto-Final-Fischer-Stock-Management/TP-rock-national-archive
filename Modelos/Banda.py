@@ -19,7 +19,7 @@ class Banda:
             "ID": self.id,
             "Nombre": self.nombre,
             "Subgenero": self.subgenero,
-            "Anio de formacion": self.anio_formacion,
+            "Año de formacion": self.anio_formacion,
             "Trayectoria": self.anios_de_trayectoria(),
             "Leyenda": "Si" if self.es_leyenda() else "No",
         }
