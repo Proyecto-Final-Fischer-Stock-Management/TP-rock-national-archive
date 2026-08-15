@@ -1,5 +1,7 @@
 from datetime import date
+from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 
 from Datos.BaseDeDatos import (
@@ -16,6 +18,7 @@ from Datos.BaseDeDatos import (
     listar_albumes,
     listar_bandas,
     listar_festivales,
+    obtener_conexion,
     obtener_album_por_id,
     obtener_banda_por_id,
     obtener_festival_por_id,
@@ -26,6 +29,7 @@ from Modelos.Festival import Festival
 
 
 ANIO_ACTUAL = date.today().year
+RUTA_CSV_BANDAS = Path(__file__).resolve().parent / "Datos" / "bandas_rock.csv"
 
 
 def convertir_bandas(registros):
@@ -102,6 +106,57 @@ def seleccionar_banda(texto, clave):
         return None
     seleccion = st.selectbox(texto, list(opciones.keys()), key=clave)
     return opciones[seleccion]
+
+
+def importar_bandas_desde_csv(ruta_csv=RUTA_CSV_BANDAS):
+    datos = pd.read_csv(ruta_csv)
+    nombres_existentes = {banda["nombre"].strip().lower() for banda in listar_bandas()}
+    cantidad_importada = 0
+
+    for _, fila in datos.iterrows():
+        nombre = str(fila["nombre"]).strip()
+        subgenero = str(fila["subgenero"]).strip()
+        anio_formacion = int(fila["anio_formacion"])
+
+        if nombre.lower() not in nombres_existentes:
+            crear_banda(nombre, subgenero, anio_formacion)
+            nombres_existentes.add(nombre.lower())
+            cantidad_importada += 1
+
+    return cantidad_importada, len(datos)
+
+
+def calcular_estadisticas_bandas():
+    with obtener_conexion() as conexion:
+        datos = pd.read_sql(
+            "SELECT nombre, subgenero, anio_formacion FROM bandas;",
+            conexion,
+        )
+
+    if datos.empty:
+        return datos, None
+
+    anios = datos["anio_formacion"].dropna()
+    moda = anios.mode()
+    estadisticas = {
+        "media": anios.mean(),
+        "mediana": anios.median(),
+        "moda": moda.iloc[0] if not moda.empty else None,
+    }
+    return datos, estadisticas
+
+
+def interpretar_estadisticas(media, mediana, moda):
+    diferencia = abs(media - mediana)
+    if diferencia <= 3:
+        relacion = "La media y la mediana son parecidas, entonces los años de formación están bastante equilibrados."
+    else:
+        relacion = "La media y la mediana están algo separadas, entonces hay bandas muy antiguas o muy nuevas que mueven el promedio."
+
+    return (
+        f"{relacion} La moda es {int(moda)}, lo que muestra que ese año se repite más que los demás "
+        "en el conjunto de bandas cargadas."
+    )
 
 
 def seccion_bandas():
@@ -275,6 +330,42 @@ def seccion_festivales():
             st.error("No existe un festival con ese ID.")
 
 
+def seccion_estadisticas():
+    st.header("Estadísticas")
+    st.write("Análisis de tendencia central sobre el año de formación de las bandas.")
+
+    st.subheader("Importar dataset CSV")
+    st.write(f"Archivo usado: `{RUTA_CSV_BANDAS.name}`")
+    if st.button("Importar bandas desde CSV"):
+        cantidad_importada, total_filas = importar_bandas_desde_csv()
+        st.success(f"Se importaron {cantidad_importada} bandas nuevas de {total_filas} filas del CSV.")
+        if cantidad_importada == 0:
+            st.info("No se agregaron filas porque esas bandas ya estaban cargadas.")
+
+    datos, estadisticas = calcular_estadisticas_bandas()
+    if estadisticas is None:
+        st.info("Todavía no hay bandas cargadas para analizar.")
+        return
+
+    st.subheader("Datos analizados")
+    st.dataframe(datos, width="stretch")
+
+    st.subheader("Medidas de tendencia central")
+    col_media, col_mediana, col_moda = st.columns(3)
+    col_media.metric("Media", f"{estadisticas['media']:.2f}")
+    col_mediana.metric("Mediana", f"{estadisticas['mediana']:.0f}")
+    col_moda.metric("Moda", f"{int(estadisticas['moda'])}")
+
+    st.subheader("Interpretación")
+    st.write(
+        interpretar_estadisticas(
+            estadisticas["media"],
+            estadisticas["mediana"],
+            estadisticas["moda"],
+        )
+    )
+
+
 def main():
     st.set_page_config(page_title="Rock Nacional Archive", layout="wide")
     inicializar_base_datos()
@@ -283,15 +374,17 @@ def main():
     st.sidebar.title("Menú de navegación")
     opcion = st.sidebar.radio(
         "Seleccionar sección",
-        ["Bandas y Artistas", "Catálogo de Álbumes", "Registro de Festivales"],
+        ["Bandas y Artistas", "Catálogo de Álbumes", "Registro de Festivales", "Estadísticas"],
     )
 
     if opcion == "Bandas y Artistas":
         seccion_bandas()
     elif opcion == "Catálogo de Álbumes":
         seccion_albumes()
-    else:
+    elif opcion == "Registro de Festivales":
         seccion_festivales()
+    else:
+        seccion_estadisticas()
 
 
 if __name__ == "__main__":
